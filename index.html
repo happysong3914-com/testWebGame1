@@ -324,37 +324,77 @@
     ];
 
     /* ---------------------------------------------------------------------
-       3. 사운드 & 파티클 유틸
+       5. 두 손 웹캠 트래킹 & 터치/마우스 상하좌우 조종 (모바일 완벽 호환)
     --------------------------------------------------------------------- */
-    function playSound(freq, type = 'sine', dur = 0.09, vol = 0.18) {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + dur);
-      } catch (e) {}
-    }
+    let handLoopActive = false;
 
-    function spawnParticles(nx, ny, color, count = 14) {
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const spd = 0.15 + Math.random() * 0.3;
-        particles.push({
-          x: nx, y: ny,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 1.0,
-          color,
-          size: 3 + Math.random() * 4
+    async function initHands() {
+      const videoEl = document.getElementById('webcam-video');
+      const camLabel = document.getElementById('cam-label');
+      try {
+        if (typeof Hands === 'undefined') {
+          camLabel.textContent = "모듈 로딩 실패(터치 조종)";
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camLabel.textContent = "HTTPS 환경 필요(터치 조종)";
+          return;
+        }
+
+        camLabel.textContent = "카메라 연결 중...";
+
+        // 모바일 호환성을 위해 표준 getUserMedia로 전면 카메라 직접 실행
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "user" },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
         });
+
+        videoEl.srcObject = stream;
+        videoEl.setAttribute('playsinline', '');
+        videoEl.muted = true;
+        await videoEl.play();
+
+        camLabel.textContent = "AI 손 모델 로딩 중...";
+
+        const hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        // 모바일 속도와 안정성을 위해 modelComplexity: 0 (경량 모델) 사용
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 0,
+          minDetectionConfidence: 0.45,
+          minTrackingConfidence: 0.45
+        });
+        hands.onResults(onHandsResults);
+
+        handLoopActive = true;
+        let isSending = false;
+
+        async function detectHandsFrame() {
+          if (!isRunning || !handLoopActive) return;
+          if (!isSending && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+            isSending = true;
+            try {
+              await hands.send({ image: videoEl });
+            } catch (err) {
+              // 프레임 단위 일시 오류 무시
+            }
+            isSending = false;
+          }
+          requestAnimationFrame(detectHandsFrame);
+        }
+
+        requestAnimationFrame(detectHandsFrame);
+        camLabel.textContent = "🟢 두 손 인식 활성";
+      } catch (e) {
+        console.error("Camera init error:", e);
+        camLabel.textContent = "권한 거부/카메라 오류(터치 조종)";
       }
     }
 
