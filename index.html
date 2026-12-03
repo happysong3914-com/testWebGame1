@@ -16,10 +16,12 @@
   <style>
     body {
       font-family: 'Noto Sans KR', sans-serif;
-      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
       background: #060b14;
+    }
+    #game-canvas {
+      touch-action: none;
     }
     .font-display {
       font-family: 'Montserrat', 'Noto Sans KR', sans-serif;
@@ -44,16 +46,16 @@
     }
   </style>
 </head>
-<body class="text-slate-100 min-h-screen flex flex-col overflow-hidden">
+<body class="text-slate-100 min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- =====================================================================
        [1] 시작 화면
   ====================================================================== -->
-  <div id="start-screen" class="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto">
+  <div id="start-screen" class="relative flex-1 flex flex-col items-center justify-start sm:justify-center p-4 py-8 sm:p-6 overflow-y-auto">
     <div class="absolute -top-20 -left-20 w-80 h-80 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute -bottom-20 -right-20 w-80 h-80 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
-    <div class="relative z-10 max-w-2xl w-full glass-panel rounded-3xl p-6 sm:p-9 text-center shadow-2xl">
+    <div class="relative z-10 max-w-2xl w-full glass-panel rounded-3xl p-5 sm:p-9 text-center shadow-2xl my-auto">
       <div class="inline-flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-black px-4 py-1.5 rounded-full text-xs sm:text-sm mb-4">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         TWO-HANDS MOTION ARCADE · ECO BREAKER
@@ -117,7 +119,7 @@
   <!-- =====================================================================
        [2] 메인 게임 화면
   ====================================================================== -->
-  <div id="game-screen" class="hidden flex-1 flex flex-col max-w-5xl w-full mx-auto p-2.5 sm:p-4 gap-2.5 h-screen">
+  <div id="game-screen" class="hidden fixed inset-0 flex flex-col max-w-5xl w-full mx-auto p-2.5 sm:p-4 gap-2.5 h-[100dvh] overflow-hidden">
     
     <!-- 상단 HUD -->
     <div class="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
