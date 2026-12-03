@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>에코 브레이커! 두 손 상하좌우 탄소중립 벽돌깨기</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Montserrat & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <!-- MediaPipe Hands (온디바이스 브라우저 내 처리 전용, 서버 전송 없음) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      background: #060b14;
+    }
+    .font-display {
+      font-family: 'Montserrat', 'Noto Sans KR', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      50% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+    }
+    .pulse-start {
+      animation: pulse-ring 2s infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col overflow-hidden">
+
+  <!-- =====================================================================
+       [1] 시작 화면
+  ====================================================================== -->
+  <div id="start-screen" class="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="absolute -top-20 -left-20 w-80 h-80 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-20 -right-20 w-80 h-80 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 max-w-2xl w-full glass-panel rounded-3xl p-6 sm:p-9 text-center shadow-2xl">
+      <div class="inline-flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-black px-4 py-1.5 rounded-full text-xs sm:text-sm mb-4">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        TWO-HANDS MOTION ARCADE · ECO BREAKER
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight mb-3">
+        에코 브레이커!<br />
+        <span class="bg-gradient-to-r from-emerald-400 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
+          두 손 상하좌우 벽돌깨기
+        </span>
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 font-bold mb-6 leading-relaxed">
+        좌우로만 움직이는 평범한 벽돌깨기는 끝!<br />
+        <strong>두 손바닥으로 패들을 상하좌우로 움직여</strong> 공을 강하게 밀어 치고 탄소 몬스터 블록을 모두 부수세요!
+      </p>
+
+      <!-- 난이도 선택 -->
+      <div class="grid grid-cols-2 gap-3 max-w-md mx-auto mb-6">
+        <button id="btn-easy" onclick="setDifficulty('easy')"
+          class="p-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-950/60 text-left cursor-pointer transition">
+          <p class="font-black text-emerald-300 text-base">🌱 보통 속도</p>
+          <p class="text-xs text-slate-300 font-bold mt-0.5">넓은 패들 · 여유로운 공 속도</p>
+        </button>
+        <button id="btn-hard" onclick="setDifficulty('hard')"
+          class="p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-slate-500 text-left cursor-pointer transition">
+          <p class="font-black text-amber-300 text-base">⚡ 스피드 도전</p>
+          <p class="text-xs text-slate-400 font-bold mt-0.5">빠른 공 속도 · 고득점 콤보</p>
+        </button>
+      </div>
+
+      <!-- 핵심 조작 규칙 카드 -->
+      <div class="bg-slate-950/75 rounded-2xl p-4 sm:p-5 mb-6 text-left border border-slate-800 space-y-2.5 text-xs sm:text-sm font-bold">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🙌</span>
+          <p class="text-slate-200"><span class="text-emerald-300 font-black">양손 2개 독립 패들:</span> 두 손이 인식되면 <strong>각 손마다 짧은 패들이 1개씩(총 2개)</strong> 생겨 상하좌우로 따로 조종할 수 있습니다.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">💥</span>
+          <p class="text-slate-200"><span class="text-cyan-300 font-black">전진 스매시 샷:</span> 공이 닿는 순간 패들을 <strong>위로 밀어 올리면</strong> 불꽃 파워 샷이 발사됩니다!</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🔒</span>
+          <p class="text-emerald-400">웹캠 영상은 서버로 전송·저장되지 않으며 브라우저 내에서만 실시간 처리됩니다.</p>
+        </div>
+      </div>
+
+      <!-- 시작 버튼 -->
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="startGame(true)"
+          class="pulse-start flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-95 text-slate-950 font-black text-lg shadow-xl transition cursor-pointer">
+          📷 두 손 웹캠으로 시작
+        </button>
+        <button onclick="startGame(false)"
+          class="py-4 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 active:scale-95 text-white font-black text-base shadow-lg transition cursor-pointer">
+          👆 터치·마우스로 시작
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       [2] 메인 게임 화면
+  ====================================================================== -->
+  <div id="game-screen" class="hidden flex-1 flex flex-col max-w-5xl w-full mx-auto p-2.5 sm:p-4 gap-2.5 h-screen">
+    
+    <!-- 상단 HUD -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="hud-stage" class="px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm">
+          STAGE 1 · 대기전력 차단
+        </span>
+        <span id="hud-hand-mode" class="text-xs sm:text-sm font-black text-cyan-300">
+          🙌 감지된 손: 0개 (패들 1개)
+        </span>
+        <button id="btn-dual-toggle" onclick="toggleDualTestMode()"
+          class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-black text-xs cursor-pointer">
+          ✌️ 2개 패들 테스트
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3 sm:gap-4 font-black text-xs sm:text-sm">
+        <div>남은 블록 <span id="hud-bricks" class="font-display text-emerald-400 text-base">0</span></div>
+        <div>점수 <span id="hud-score" class="font-display text-amber-300 text-base">0</span></div>
+        <div id="hud-lives" class="text-base sm:text-lg tracking-wider">❤️❤️❤️</div>
+      </div>
+    </div>
+
+    <!-- 게임 캔버스 컨테이너 -->
+    <div class="relative flex-1 bg-[#070d19] rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- 우측 상단 미니 웹캠 -->
+      <div id="webcam-box"
+        class="hidden absolute top-3 right-3 w-28 h-20 sm:w-40 sm:h-28 rounded-2xl overflow-hidden border-2 border-emerald-400/70 bg-black shadow-lg pointer-events-none">
+        <video id="webcam-video" class="w-full h-full object-cover scale-x-[-1]" autoplay playsinline muted></video>
+        <span id="cam-label" class="absolute bottom-1 left-1 right-1 text-center text-[10px] font-black bg-slate-950/80 text-emerald-300 rounded py-0.5">
+          두 손을 보여주세요
+        </span>
+      </div>
+
+      <!-- 스테이지 클리어 배너 오버레이 -->
+      <div id="stage-banner"
+        class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full border-2 border-emerald-400">
+          <div class="text-4xl mb-2">🌍✨</div>
+          <h2 id="banner-title" class="text-2xl font-black text-emerald-300 mb-2">STAGE 1 클리어!</h2>
+          <p id="banner-tip" class="text-sm font-bold text-slate-200 bg-slate-900/90 p-4 rounded-2xl border border-slate-700">
+            안 쓰는 플러그만 뽑아도 가정 전력의 10%를 아낄 수 있어요!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       [3] 결과 화면
+  ====================================================================== -->
+  <div id="result-screen" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="max-w-lg w-full glass-panel rounded-3xl p-6 sm:p-8 text-center border-2 border-emerald-400/50 shadow-2xl">
+      <div class="text-5xl mb-3">🏆</div>
+      <h2 id="result-title" class="text-3xl font-black text-white mb-2">지구 구출 성공!</h2>
+      <p id="result-desc" class="text-sm font-bold text-slate-300 mb-6">두 손 스매시로 모든 탄소 블록을 깨끗이 정화했습니다!</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4">
+          <p class="text-xs font-black text-slate-400">최종 점수</p>
+          <p class="font-display text-3xl font-black text-amber-300 mt-1"><span id="final-score">0</span>점</p>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4">
+          <p class="text-xs font-black text-slate-400">정화한 탄소 블록</p>
+          <p class="font-display text-3xl font-black text-emerald-400 mt-1"><span id="final-bricks">0</span>개</p>
+        </div>
+      </div>
+
+      <button onclick="resetToStart()"
+        class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-95 text-slate-950 font-black text-lg shadow-xl cursor-pointer">
+        🔄 다시 플레이하기
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       [4] 자바스크립트: 스테이지 설정 + 두 손 상하좌우 패들 + 물리 엔진
+  ====================================================================== -->
+  <script>
+    /* ---------------------------------------------------------------------
+       1. 스테이지별 탄소중립 벽돌 데이터 (강의자 수정 가능)
+    --------------------------------------------------------------------- */
+    const STAGES = [
+      {
+        name: "STAGE 1 · 대기전력 차단",
+        tip: "안 쓰는 전자제품 플러그만 뽑아도 가정 소비전력의 약 10%를 줄일 수 있습니다!",
+        rows: 3,
+        cols: 6,
+        blocks: [
+          { icon: "🔌", label: "대기전력", color: "#f43f5e", hp: 1 },
+          { icon: "💡", label: "빈방불빛", color: "#f59e0b", hp: 1 },
+          { icon: "📺", label: "꺼진TV", color: "#38bdf8", hp: 1 }
+        ]
+      },
+      {
+        name: "STAGE 2 · 일회용품 제로",
+        tip: "텀블러와 장바구니 사용으로 플라스틱 쓰레기와 탄소 배출을 크게 줄여보세요!",
+        rows: 4,
+        cols: 7,
+        blocks: [
+          { icon: "🥤", label: "일회용컵", color: "#ec4899", hp: 2 },
+          { icon: "🛍️", label: "비닐봉투", color: "#a855f7", hp: 1 },
+          { icon: "🥡", label: "플라스틱", color: "#06b6d4", hp: 1 }
+        ]
+      },
+      {
+        name: "STAGE 3 · 그린 모빌리티",
+        tip: "가까운 거리는 걷거나 자전거를 타고, 대중교통을 이용하면 지구가 숨을 쉽니다!",
+        rows: 4,
+        cols: 8,
+        blocks: [
+          { icon: "💨", label: "배기가스", color: "#ef4444", hp: 2 },
+          { icon: "🏭", label: "화석연료", color: "#f97316", hp: 2 },
+          { icon: "🌲", label: "숲보호", color: "#10b981", hp: 1 }
+        ]
+      }
+    ];
+
+    /* ---------------------------------------------------------------------
+       2. 전역 상태 변수 및 패들/공 설정
+    --------------------------------------------------------------------- */
+    let difficulty = 'easy';
+    let useCamera = false;
+    let isRunning = false;
+    let isTransition = false;
+    let stageIdx = 0;
+    let score = 0;
+    let totalBrokenBricks = 0;
+    let lives = 3;
+
+    // 상하좌우 한정 구역(화면 하단 56% ~ 94%) 안에서 움직이는 독립 패들 배열 (최대 2개)
+    const ZONE_MIN_Y = 0.56;
+    const ZONE_MAX_Y = 0.94;
+    let paddles = [
+      {
+        active: true,
+        x: 0.5,
+        y: 0.84,
+        prevX: 0.5,
+        prevY: 0.84,
+        vx: 0,
+        vy: 0,
+        width: 0.13,
+        height: 0.026,
+        colorStart: '#10b981',
+        colorEnd: '#34d399',
+        glow: '#34d399'
+      },
+      {
+        active: false,
+        x: 0.7,
+        y: 0.84,
+        prevX: 0.7,
+        prevY: 0.84,
+        vx: 0,
+        vy: 0,
+        width: 0.13,
+        height: 0.026,
+        colorStart: '#06b6d4',
+        colorEnd: '#38bdf8',
+        glow: '#22d3ee'
+      }
+    ];
+
+    // 두 손 인식 상태
+    let handsData = {
+      count: 0,
+      landmarksList: [],
+      lastTwoHandsTime: 0
+    };
+    let forceDualMode = false;
+
+    // 공 상태
+    let ball = {
+      x: 0.5,
+      y: 0.72,
+      vx: 0.32,
+      vy: -0.45,
+      radius: 11,
+      powerShot: false,
+      trail: []
+    };
+
+    let bricks = [];
+    let particles = [];
+    let floatingTexts = [];
+    let audioCtx = null;
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    let lastTime = 0;
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],
+      [0,17]
+    ];
+
+    /* ---------------------------------------------------------------------
+       3. 사운드 & 파티클 유틸
+    --------------------------------------------------------------------- */
+    function playSound(freq, type = 'sine', dur = 0.09, vol = 0.18) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function spawnParticles(nx, ny, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 0.15 + Math.random() * 0.3;
+        particles.push({
+          x: nx, y: ny,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1.0,
+          color,
+          size: 3 + Math.random() * 4
+        });
+      }
+    }
+
+    function spawnText(nx, ny, text, color = '#fde047') {
+      floatingTexts.push({ x: nx, y: ny, text, color, life: 1.0 });
+    }
+
+    /* ---------------------------------------------------------------------
+       4. 시작 / 난이도 / 스테이지 초기화
+    --------------------------------------------------------------------- */
+    function setDifficulty(mode) {
+      difficulty = mode;
+      document.getElementById('btn-easy').className = mode === 'easy'
+        ? "p-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-950/60 text-left cursor-pointer transition"
+        : "p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-slate-500 text-left cursor-pointer transition";
+      document.getElementById('btn-hard').className = mode === 'hard'
+        ? "p-3.5 rounded-2xl border-2 border-amber-400 bg-amber-950/60 text-left cursor-pointer transition"
+        : "p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-slate-500 text-left cursor-pointer transition";
+    }
+
+    async function startGame(enableCam) {
+      useCamera = enableCam;
+      stageIdx = 0;
+      score = 0;
+      totalBrokenBricks = 0;
+      lives = 3;
+      particles = [];
+      floatingTexts = [];
+      isRunning = true;
+      isTransition = false;
+
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+
+      resizeCanvas();
+      playSound(523, 'sine', 0.14, 0.22);
+
+      if (useCamera) {
+        document.getElementById('webcam-box').classList.remove('hidden');
+        await initHands();
+      } else {
+        document.getElementById('webcam-box').classList.add('hidden');
+        document.getElementById('hud-hand-mode').textContent = "👆 터치·마우스 상하좌우 조종";
+      }
+
+      setupStage(0);
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function toggleDualTestMode() {
+      forceDualMode = !forceDualMode;
+      const btn = document.getElementById('btn-dual-toggle');
+      if (forceDualMode) {
+        paddles[0].active = true;
+        paddles[1].active = true;
+        paddles[0].x = 0.35;
+        paddles[1].x = 0.65;
+        btn.className = "px-2.5 py-1 rounded-lg bg-cyan-500 text-slate-950 font-black text-xs cursor-pointer";
+        btn.textContent = "✌️ 2개 모드 ON";
+        document.getElementById('hud-hand-mode').textContent = "✌️ 강제 2개 패들 활성";
+      } else {
+        paddles[1].active = false;
+        btn.className = "px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-black text-xs cursor-pointer";
+        btn.textContent = "✌️ 2개 패들 테스트";
+        document.getElementById('hud-hand-mode').textContent = "🙌 감지된 손: 0개 (패들 1개)";
+      }
+    }
+
+    function setupStage(idx) {
+      if (idx >= STAGES.length) {
+        endGame(true);
+        return;
+      }
+
+      stageIdx = idx;
+      const st = STAGES[idx];
+      document.getElementById('hud-stage').textContent = st.name;
+
+      // 벽돌 배열 생성
+      bricks = [];
+      const padX = 0.06;
+      const padTop = 0.08;
+      const areaW = 1 - padX * 2;
+      const brickH = 0.055;
+      const gap = 0.012;
+      const brickW = (areaW - gap * (st.cols - 1)) / st.cols;
+
+      for (let r = 0; r < st.rows; r++) {
+        for (let c = 0; c < st.cols; c++) {
+          const tpl = st.blocks[(r + c) % st.blocks.length];
+          bricks.push({
+            x: padX + c * (brickW + gap),
+            y: padTop + r * (brickH + gap),
+            w: brickW,
+            h: brickH,
+            icon: tpl.icon,
+            label: tpl.label,
+            color: tpl.color,
+            hp: tpl.hp,
+            maxHp: tpl.hp
+          });
+        }
+      }
+
+      resetBall();
+      updateHud();
+    }
+
+    function resetBall() {
+      const baseSpeed = difficulty === 'easy' ? 0.52 : 0.72;
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.6;
+      const activeP = paddles[0];
+      ball.x = activeP.x;
+      ball.y = Math.max(ZONE_MIN_Y - 0.05, activeP.y - 0.08);
+      ball.vx = Math.cos(angle) * baseSpeed;
+      ball.vy = Math.sin(angle) * baseSpeed;
+      ball.powerShot = false;
+      ball.trail = [];
+    }
+
+    function updateHud() {
+      document.getElementById('hud-bricks').textContent = bricks.length;
+      document.getElementById('hud-score').textContent = score;
+      document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+    }
+
+    function endGame(victory) {
+      isRunning = false;
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.remove('hidden');
+
+      document.getElementById('result-title').textContent = victory ? "🌍 모든 스테이지 정화 완료!" : "아쉬워요! 다시 도전해 보세요";
+      document.getElementById('result-desc').textContent = victory
+        ? "두 손 상하좌우 스매시로 탄소 몬스터 블록을 모두 물리쳤습니다!"
+        : "패들을 위로 밀어 올리는 전진 스매시를 활용하면 더 쉽게 깰 수 있어요!";
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-bricks').textContent = totalBrokenBricks;
+    }
+
+    function resetToStart() {
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('start-screen').classList.remove('hidden');
+    }
+
+    /* ---------------------------------------------------------------------
+       5. 두 손 웹캠 트래킹 & 터치/마우스 상하좌우 조종
+    --------------------------------------------------------------------- */
+    async function initHands() {
+      const videoEl = document.getElementById('webcam-video');
+      const camLabel = document.getElementById('cam-label');
+      try {
+        if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+          camLabel.textContent = "모듈 없음(터치 조종)";
+          return;
+        }
+        const hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.45,
+          minTrackingConfidence: 0.45
+        });
+        hands.onResults(onHandsResults);
+
+        const camera = new Camera(videoEl, {
+          onFrame: async () => {
+            if (isRunning && videoEl.readyState >= 2) {
+              await hands.send({ image: videoEl });
+            }
+          },
+          facingMode: "user",
+          width: 640,
+          height: 480
+        });
+        await camera.start();
+        camLabel.textContent = "🟢 두 손 인식 활성";
+      } catch (e) {
+        camLabel.textContent = "카메라 없음(터치 조종)";
+      }
+    }
+
+    function onHandsResults(results) {
+      const camLabel = document.getElementById('cam-label');
+      const hudMode = document.getElementById('hud-hand-mode');
+      const now = performance.now();
+
+      if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+        handsData.count = 0;
+        handsData.landmarksList = [];
+        if (!forceDualMode && now - handsData.lastTwoHandsTime > 600) {
+          paddles[0].active = true;
+          paddles[1].active = false;
+        }
+        camLabel.textContent = "두 손을 화면에 보여주세요";
+        hudMode.textContent = "🙌 감지된 손: 0개 (두 손을 넓게 벌려주세요)";
+        return;
+      }
+
+      handsData.landmarksList = results.multiHandLandmarks;
+
+      // 각 손의 손바닥 중심(0, 5, 9, 13, 17번 평균) 계산
+      let palmCenters = results.multiHandLandmarks.map(lm => {
+        const ids = [0, 5, 9, 13, 17];
+        let sx = 0, sy = 0;
+        ids.forEach(i => { sx += lm[i].x; sy += lm[i].y; });
+        return { x: 1 - (sx / ids.length), y: sy / ids.length };
+      }).sort((a, b) => a.x - b.x);
+
+      // 같은 손을 2개로 중복 인식하는 경우 방지 (최소 거리 0.08 이상일 때만 별도 손으로 인정)
+      if (palmCenters.length >= 2) {
+        const dist = Math.hypot(palmCenters[1].x - palmCenters[0].x, palmCenters[1].y - palmCenters[0].y);
+        if (dist < 0.08) {
+          palmCenters = [palmCenters[0]];
+        }
+      }
+
+      handsData.count = palmCenters.length;
+
+      if (palmCenters.length >= 2) {
+        // 양손 인식: 각각 독립된 2개의 짧은 패들로 상하좌우 개별 조종
+        handsData.lastTwoHandsTime = now;
+        paddles[0].active = true;
+        paddles[1].active = true;
+        moveSinglePaddle(paddles[0], palmCenters[0].x, palmCenters[0].y);
+        moveSinglePaddle(paddles[1], palmCenters[1].x, palmCenters[1].y);
+        camLabel.textContent = "🙌 감지된 손: 2개 (패들 2개!)";
+        hudMode.textContent = "🙌 감지된 손: 2개 · 독립 조종 중!";
+      } else {
+        // 한 손 인식: 0.6초 유예 후 1번 패들만 활성
+        paddles[0].active = true;
+        if (!forceDualMode && now - handsData.lastTwoHandsTime > 600) {
+          paddles[1].active = false;
+        }
+        moveSinglePaddle(paddles[0], palmCenters[0].x, palmCenters[0].y);
+        camLabel.textContent = "✋ 감지된 손: 1개 (다른 손도 보여주세요)";
+        hudMode.textContent = "✋ 감지된 손: 1개 (양손을 조금 띄워주세요)";
+      }
+    }
+
+    function moveSinglePaddle(pad, normX, normY) {
+      // 패들을 기존보다 짧고 날렵하게 설정
+      pad.width = difficulty === 'easy' ? 0.14 : 0.11;
+
+      const halfW = pad.width / 2;
+      const targetX = Math.max(halfW + 0.02, Math.min(1 - halfW - 0.02, normX));
+      const targetY = Math.max(ZONE_MIN_Y, Math.min(ZONE_MAX_Y, normY));
+
+      pad.x += (targetX - pad.x) * 0.55;
+      pad.y += (targetY - pad.y) * 0.55;
+    }
+
+    // 마우스 및 터치 상하좌우 이동 지원
+    function handlePointer(clientX, clientY, padIndex = 0) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (clientX - rect.left) / rect.width;
+      const ny = (clientY - rect.top) / rect.height;
+
+      if (forceDualMode) {
+        // 강제 2개 테스트 모드일 때는 마우스/터치 움직임에 따라 두 패들이 대칭으로 함께 움직임
+        paddles[0].active = true;
+        paddles[1].active = true;
+        moveSinglePaddle(paddles[0], Math.max(0.1, nx - 0.15), ny);
+        moveSinglePaddle(paddles[1], Math.min(0.9, nx + 0.15), ny);
+        return;
+      }
+
+      paddles[padIndex].active = true;
+      moveSinglePaddle(paddles[padIndex], nx, ny);
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!forceDualMode && handsData.count < 2) paddles[1].active = false;
+      handlePointer(e.clientX, e.clientY, 0);
+    });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length >= 2) {
+        paddles[1].active = true;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+        handlePointer(e.touches[1].clientX, e.touches[1].clientY, 1);
+      } else if (e.touches.length === 1) {
+        if (!forceDualMode && handsData.count < 2) paddles[1].active = false;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length >= 2) {
+        paddles[1].active = true;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+        handlePointer(e.touches[1].clientX, e.touches[1].clientY, 1);
+      } else if (e.touches.length === 1) {
+        if (!forceDualMode && handsData.count < 2) paddles[1].active = false;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length >= 2) {
+        paddles[1].active = true;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+        handlePointer(e.touches[1].clientX, e.touches[1].clientY, 1);
+      } else if (e.touches.length === 1) {
+        paddles[1].active = false;
+        handlePointer(e.touches[0].clientX, e.touches[0].clientY, 0);
+      }
+    }, { passive: true });
+
+    /* ---------------------------------------------------------------------
+       6. 물리 업데이트 & 충돌 판정
+    --------------------------------------------------------------------- */
+    function updatePhysics(dt, w, h) {
+      // 활성화된 모든 패들의 속도 계산
+      paddles.forEach(pad => {
+        if (!pad.active) return;
+        pad.vx = (pad.x - pad.prevX) / Math.max(0.001, dt);
+        pad.vy = (pad.y - pad.prevY) / Math.max(0.001, dt);
+        pad.prevX = pad.x;
+        pad.prevY = pad.y;
+      });
+
+      // 공 위치 이동
+      ball.trail.push({ x: ball.x, y: ball.y, power: ball.powerShot });
+      if (ball.trail.length > 10) ball.trail.shift();
+
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      const rx = ball.radius / w;
+      const ry = ball.radius / h;
+
+      // 좌우 벽 반사
+      if (ball.x - rx < 0) {
+        ball.x = rx;
+        ball.vx = Math.abs(ball.vx);
+        playSound(380, 'sine', 0.05, 0.12);
+      } else if (ball.x + rx > 1) {
+        ball.x = 1 - rx;
+        ball.vx = -Math.abs(ball.vx);
+        playSound(380, 'sine', 0.05, 0.12);
+      }
+
+      // 천장 반사
+      if (ball.y - ry < 0) {
+        ball.y = ry;
+        ball.vy = Math.abs(ball.vy);
+        playSound(420, 'sine', 0.05, 0.12);
+      }
+
+      // 활성화된 각 패들(1번 패들, 2번 패들)과의 충돌 판정
+      for (const pad of paddles) {
+        if (!pad.active) continue;
+        const pLeft = pad.x - pad.width / 2;
+        const pRight = pad.x + pad.width / 2;
+        const pTop = pad.y - pad.height / 2;
+        const pBottom = pad.y + pad.height / 2;
+
+        if (
+          ball.x + rx >= pLeft &&
+          ball.x - rx <= pRight &&
+          ball.y + ry >= pTop &&
+          ball.y - ry <= pBottom &&
+          ball.vy > 0
+        ) {
+          ball.y = pTop - ry;
+          const hitOffset = (ball.x - pad.x) / (pad.width / 2); // -1 ~ 1
+          const baseSpeed = difficulty === 'easy' ? 0.56 : 0.76;
+
+          // 패들을 위로 빠르게 밀어 올렸을 때 '전진 스매시 파워샷' 발동!
+          const isSmash = pad.vy < -0.35;
+          const speedMult = isSmash ? 1.32 : 1.0;
+          ball.powerShot = isSmash;
+
+          const bounceAngle = hitOffset * (Math.PI / 3);
+          ball.vx = Math.sin(bounceAngle) * baseSpeed * speedMult + pad.vx * 0.18;
+          ball.vy = -Math.cos(bounceAngle) * baseSpeed * speedMult;
+
+          if (isSmash) {
+            spawnParticles(ball.x, ball.y, '#fbbf24', 18);
+            spawnText(ball.x, ball.y - 0.04, '🔥 SMASH!', '#fbbf24');
+            playSound(780, 'triangle', 0.14, 0.25);
+          } else {
+            spawnParticles(ball.x, ball.y, pad.glow, 10);
+            playSound(540, 'sine', 0.08, 0.2);
+          }
+          break;
+        }
+      }
+
+      // 벽돌 충돌 판정
+      for (let i = bricks.length - 1; i >= 0; i--) {
+        const b = bricks[i];
+        if (
+          ball.x + rx >= b.x &&
+          ball.x - rx <= b.x + b.w &&
+          ball.y + ry >= b.y &&
+          ball.y - ry <= b.y + b.h
+        ) {
+          // 파워샷이면 관통 파괴, 일반샷이면 반사
+          if (!ball.powerShot) {
+            const overlapLeft = (ball.x + rx) - b.x;
+            const overlapRight = (b.x + b.w) - (ball.x - rx);
+            const overlapTop = (ball.y + ry) - b.y;
+            const overlapBottom = (b.y + b.h) - (ball.y - ry);
+            const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+            if (minOverlap === overlapLeft || minOverlap === overlapRight) {
+              ball.vx = -ball.vx;
+            } else {
+              ball.vy = -ball.vy;
+            }
+          }
+
+          b.hp -= ball.powerShot ? 2 : 1;
+          if (b.hp <= 0) {
+            bricks.splice(i, 1);
+            totalBrokenBricks++;
+            const pts = ball.powerShot ? 30 : 15;
+            score += pts;
+            spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color, 16);
+            spawnText(b.x + b.w / 2, b.y, `+${pts}`, b.color);
+            playSound(680 + (totalBrokenBricks % 5) * 60, 'sine', 0.1, 0.2);
+          } else {
+            spawnParticles(b.x + b.w / 2, b.y + b.h / 2, '#ffffff', 8);
+            playSound(450, 'square', 0.06, 0.15);
+          }
+
+          updateHud();
+          if (!ball.powerShot) break;
+        }
+      }
+
+      // 스테이지 클리어 체크
+      if (bricks.length === 0 && !isTransition) {
+        isTransition = true;
+        score += 100;
+        updateHud();
+        playSound(880, 'sine', 0.25, 0.28);
+
+        const st = STAGES[stageIdx];
+        document.getElementById('banner-title').textContent = `${st.name} 정화 완료! (+100점)`;
+        document.getElementById('banner-tip').textContent = st.tip;
+        document.getElementById('stage-banner').classList.remove('hidden');
+
+        setTimeout(() => {
+          document.getElementById('stage-banner').classList.add('hidden');
+          isTransition = false;
+          setupStage(stageIdx + 1);
+        }, 2600);
+        return;
+      }
+
+      // 바닥 추락 체크
+      if (ball.y - ry > 1) {
+        lives--;
+        updateHud();
+        playSound(220, 'sawtooth', 0.25, 0.25);
+        if (lives <= 0) {
+          endGame(false);
+        } else {
+          spawnText(0.5, 0.65, '💔 공 놓침! 다시 집중하세요!', '#fb7185');
+          resetBall();
+        }
+      }
+    }
+
+    /* ---------------------------------------------------------------------
+       7. 모션그래픽 캔버스 렌더링
+    --------------------------------------------------------------------- */
+    function resizeCanvas() {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      canvas.width = parent.clientWidth;
+      canvas.height = parent.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    function render(dt, w, h) {
+      // 1) 다크 그리드 배경
+      ctx.fillStyle = '#070d19';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // 2) 패들 상하좌우 한정 조종 구역 표시 (하단 56% ~ 94%)
+      const zoneTop = ZONE_MIN_Y * h;
+      const zoneBottom = ZONE_MAX_Y * h;
+      ctx.save();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.05)';
+      ctx.fillRect(0, zoneTop, w, zoneBottom - zoneTop);
+
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(0, zoneTop);
+      ctx.lineTo(w, zoneTop);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
+      ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('▲ 패들 상하좌우 이동 가능 구역 (위로 밀어 스매시!)', 14, zoneTop + 18);
+      ctx.restore();
+
+      // 3) 탄소 몬스터 벽돌 렌더링
+      bricks.forEach(b => {
+        const bx = b.x * w;
+        const by = b.y * h;
+        const bw = b.w * w;
+        const bh = b.h * h;
+
+        ctx.save();
+        ctx.fillStyle = b.color;
+        ctx.globalAlpha = b.hp > 1 ? 1.0 : 0.85;
+        roundRect(ctx, bx, by, bw, bh, 10, true, false);
+
+        ctx.strokeStyle = b.hp > 1 ? '#fde047' : 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = b.hp > 1 ? 2.5 : 1.5;
+        roundRect(ctx, bx, by, bw, bh, 10, false, true);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${b.icon} ${b.label}`, bx + bw / 2, by + bh / 2);
+        ctx.restore();
+      });
+
+      // 4) 웹캠 두 손 21개 관절 스켈레톤 오버레이
+      if (handsData.landmarksList.length > 0) {
+        ctx.save();
+        handsData.landmarksList.forEach((lm, handIdx) => {
+          ctx.strokeStyle = handIdx === 0 ? 'rgba(52, 211, 153, 0.65)' : 'rgba(34, 211, 238, 0.65)';
+          ctx.lineWidth = 2.5;
+          HAND_CONNECTIONS.forEach(([a, b]) => {
+            ctx.beginPath();
+            ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
+            ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
+            ctx.stroke();
+          });
+          lm.forEach(pt => {
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc((1 - pt.x) * w, pt.y * h, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
+        ctx.restore();
+      }
+
+      // 5) 상하좌우 이동 독립 에너지 패들 렌더링 (1개 또는 양손 2개)
+      paddles.forEach((pad, idx) => {
+        if (!pad.active) return;
+        const pw = pad.width * w;
+        const ph = pad.height * h;
+        const px = pad.x * w - pw / 2;
+        const py = pad.y * h - ph / 2;
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(px, py, px + pw, py);
+        grad.addColorStop(0, pad.colorStart);
+        grad.addColorStop(1, pad.colorEnd);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = pad.glow;
+        ctx.shadowBlur = 16;
+        roundRect(ctx, px, py, pw, ph, ph / 2, true, false);
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, px, py, pw, ph, ph / 2, false, true);
+
+        // 패들 중앙 손 표시 라벨 (양손 2개일 때 L / R 구분)
+        if (paddles[1].active) {
+          ctx.fillStyle = '#060b14';
+          ctx.font = '900 10px "Montserrat", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(idx === 0 ? 'L' : 'R', pad.x * w, pad.y * h);
+        }
+        ctx.restore();
+      });
+
+      // 6) 공 궤적 및 본체 렌더링
+      ball.trail.forEach((tr, idx) => {
+        const alpha = (idx + 1) / ball.trail.length * 0.35;
+        ctx.fillStyle = tr.power ? `rgba(251, 191, 36, ${alpha})` : `rgba(56, 189, 248, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(tr.x * w, tr.y * h, ball.radius * (0.4 + idx * 0.06), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.save();
+      ctx.fillStyle = ball.powerShot ? '#fbbf24' : '#ffffff';
+      ctx.shadowColor = ball.powerShot ? '#f59e0b' : '#38bdf8';
+      ctx.shadowBlur = ball.powerShot ? 22 : 12;
+      ctx.beginPath();
+      ctx.arc(ball.x * w, ball.y * h, ball.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 7) 파티클 & 플로팅 텍스트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 1.8;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= dt * 0.12;
+        ft.life -= dt * 1.4;
+        if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = '900 18px "Montserrat", "Noto Sans KR", sans-serif';
+        ctx.fillStyle = ft.color;
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x * w, ft.y * h);
+        ctx.restore();
+      }
+    }
+
+    function loop(now) {
+      if (!isRunning) return;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const w = canvas.width;
+      const h = canvas.height;
+
+      if (!isTransition) {
+        updatePhysics(dt, w, h);
+      }
+      render(dt, w, h);
+
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = () => {
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
